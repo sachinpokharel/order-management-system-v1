@@ -1,33 +1,25 @@
 import { users } from '../database/schema';
 import { count } from 'drizzle-orm';
+import {
+  ROLES,
+  hasRole,
+  canWriteOrders,
+  canWriteCustomers,
+  canWriteCod,
+  canWriteNcm,
+} from '../utils/rbac';
 
 /**
  * Server middleware to protect routes based on authentication and authorization.
- *
- * Security rules:
- * 1. /api/auth/setup - Only allowed if NO users exist (first-time setup)
- * 2. /api/auth/check, /api/auth/login - Always public
- * 3. /api/users/* - Admin only
- * 4. Write operations (POST, PUT, DELETE) - Blocked for viewers
- * 5. All other /api/* routes - Require authentication
- *
- * Roles:
- * - admin: Full access + user management
- * - member: Full read/write access to inventory
- * - viewer: Read-only access (GET requests only)
  */
 export default defineEventHandler(async (event) => {
   const path = getRequestURL(event).pathname;
   const method = getMethod(event);
 
-  // Skip non-API routes
   if (!path.startsWith('/api/')) {
     return;
   }
 
-  // ============================================================================
-  // PUBLIC ROUTES (no auth required)
-  // ============================================================================
   const publicRoutes = [
     '/api/auth/check',
     '/api/auth/login',
@@ -36,15 +28,23 @@ export default defineEventHandler(async (event) => {
     '/api/__clear',
   ];
 
-  // These routes have their own secret-based protection
+  if (path.startsWith('/api/_auth/')) {
+    return;
+  }
+
+  if (path.startsWith('/api/_nuxt_icon/')) {
+    return;
+  }
+
   if (publicRoutes.includes(path)) {
     return;
   }
 
-  // ============================================================================
-  // SETUP ROUTE PROTECTION
-  // Only allow setup if no users exist in the database
-  // ============================================================================
+  // NCM webhook is public but token-validated in handler
+  if (path === '/api/ncm/webhook') {
+    return;
+  }
+
   if (path === '/api/auth/setup') {
     try {
       const db = useDB();
@@ -57,21 +57,14 @@ export default defineEventHandler(async (event) => {
         });
       }
     } catch (error: any) {
-      // If table doesn't exist yet, allow setup to proceed
-      // This can happen on first deployment before migrations are run
       if (error.statusCode === 403) {
         throw error;
       }
-      // Table doesn't exist - allow setup (migrations will be handled by setup endpoint)
       console.warn('Users table may not exist yet:', error.message);
     }
-    // Allow setup to proceed if no users exist
     return;
   }
 
-  // ============================================================================
-  // PROTECTED ROUTES (require authentication)
-  // ============================================================================
   const session = await getUserSession(event);
 
   if (!session.user) {
@@ -81,35 +74,110 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  // ============================================================================
-  // ADMIN-ONLY ROUTES
-  // ============================================================================
-  const adminOnlyPaths = ['/api/users'];
+  event.context.user = session.user;
+  const role = session.user.role;
 
-  const isAdminRoute = adminOnlyPaths.some((adminPath) =>
-    path.startsWith(adminPath)
-  );
-
-  if (isAdminRoute && session.user.role !== 'admin') {
+  // Admin-only routes
+  if (path.startsWith('/api/users') && role !== ROLES.ADMIN) {
     throw createError({
       statusCode: 403,
       message: 'Administrator access required',
     });
   }
 
-  // ============================================================================
-  // VIEWER RESTRICTIONS (read-only access)
-  // Viewers can only perform GET requests
-  // ============================================================================
-  if (session.user.role === 'viewer') {
-    const writeMethods = ['POST', 'PUT', 'PATCH', 'DELETE'];
-
-    // Allow logout for viewers
-    if (path === '/api/auth/logout') {
-      return;
+  // Order mutations
+  if (path.startsWith('/api/orders') && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+    if (path.includes('/dispatch')) {
+      if (!canWriteNcm(role) && role !== ROLES.ADMIN) {
+        throw createError({
+          statusCode: 403,
+          message: 'Delivery coordinator access required',
+        });
+      }
+    } else if (path.includes('/cancel')) {
+      if (!canWriteOrders(role) && !hasRole(role, [ROLES.SUPPORT_STAFF])) {
+        throw createError({
+          statusCode: 403,
+          message: 'You do not have permission to cancel orders',
+        });
+      }
+    } else if (!canWriteOrders(role)) {
+      const isOrderUpdate =
+        method === 'PUT' && /^\/api\/orders\/[^/]+$/.test(path);
+      if (!(isOrderUpdate && hasRole(role, [ROLES.SUPPORT_STAFF]))) {
+        throw createError({
+          statusCode: 403,
+          message: 'You do not have permission to modify orders',
+        });
+      }
     }
+  }
 
-    if (writeMethods.includes(method)) {
+  // Customer write routes
+  if (
+    path.startsWith('/api/customers') &&
+    ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) &&
+    !canWriteCustomers(role)
+  ) {
+    throw createError({
+      statusCode: 403,
+      message: 'You do not have permission to modify customers',
+    });
+  }
+
+  // COD write routes
+  if (
+    path.startsWith('/api/cod') &&
+    ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) &&
+    !canWriteCod(role)
+  ) {
+    throw createError({
+      statusCode: 403,
+      message: 'Accountant access required',
+    });
+  }
+
+  // NCM write routes (except webhook)
+  if (
+    path.startsWith('/api/ncm') &&
+    path !== '/api/ncm/webhook' &&
+    ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) &&
+    !canWriteNcm(role) &&
+    role !== ROLES.ADMIN
+  ) {
+    throw createError({
+      statusCode: 403,
+      message: 'Delivery coordinator access required',
+    });
+  }
+
+  // Support staff: read-only writes except order updates
+  if (hasRole(role, [ROLES.SUPPORT_STAFF])) {
+    const writeMethods = ['POST', 'PUT', 'PATCH', 'DELETE'];
+    const supportAllowedWrites =
+      path.startsWith('/api/orders') &&
+      (method === 'PUT' || path.includes('/cancel'));
+    const authLogout = path === '/api/auth/logout';
+
+    if (
+      writeMethods.includes(method) &&
+      !supportAllowedWrites &&
+      !authLogout
+    ) {
+      throw createError({
+        statusCode: 403,
+        message: 'Read-only access. You do not have permission to modify data.',
+      });
+    }
+  }
+
+  // Accountant: read-only except COD
+  if (hasRole(role, [ROLES.ACCOUNTANT])) {
+    const writeMethods = ['POST', 'PUT', 'PATCH', 'DELETE'];
+    const codWrite = path.startsWith('/api/cod');
+    const authLogout = path === '/api/auth/logout';
+
+    if (writeMethods.includes(method) && !codWrite && !authLogout) {
       throw createError({
         statusCode: 403,
         message: 'Read-only access. You do not have permission to modify data.',

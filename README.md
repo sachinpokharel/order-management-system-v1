@@ -1,6 +1,32 @@
 Want to vibe code this App ? It's recommended to use this [$10 Coding AI tool with OpenCode](https://z.ai/subscribe?ic=SVEALL4DWW) 🚀 _(+10% off via this link!)_ - the AGENTS.md file is optimized for it.
 
-# OpenStock
+# OMS — Order & Delivery Management System
+
+Built on [OpenStock](https://github.com/florianjs/openstock) (Nuxt 4 + Cloudflare D1), extended into a centralized ecommerce fulfillment platform with NCM courier integration.
+
+## OMS Features (Phase 1 MVP)
+
+- **Order Management** — Create, edit, cancel orders with multi-channel source tagging (TikTok, Facebook, Messenger, WhatsApp, Phone)
+- **Customer Management** — Unified database with phone duplicate detection and order history
+- **NCM Integration** — Dispatch shipments, tracking sync, webhook updates
+- **COD Management** — Pending/received/reconciled dashboard and settlement
+- **Tracking** — Search by tracking ID, order #, or phone
+- **Analytics** — Source performance, delivery success rate, repeat customers
+- **RBAC** — Admin, Order Manager, Support Staff, Accountant, Delivery Coordinator
+
+Inventory modules (Products, Suppliers, Stock) remain available under **Inventory (Phase 2)** in the sidebar.
+
+## Quick Start
+
+```bash
+npm install
+cp .env.example .env   # Set NUXT_SESSION_PASSWORD (32+ chars) and NCM keys
+npm run dev
+```
+
+---
+
+# OpenStock (Base)
 
 A modern, self-hosted inventory and stock management system built with Nuxt 4 and Cloudflare.
 

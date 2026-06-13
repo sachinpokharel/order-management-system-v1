@@ -3,6 +3,7 @@ interface Props {
   title: string;
   value: string | number;
   icon: string;
+  href?: string;
   iconColor?: 'default' | 'success' | 'warning' | 'destructive' | 'primary';
   trend?: {
     value: number;
@@ -38,7 +39,12 @@ const iconBgClasses = computed(() => {
 </script>
 
 <template>
-  <div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md">
+  <component
+    :is="href ? 'NuxtLink' : 'div'"
+    :to="href"
+    class="block rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md sm:p-6"
+    :class="href ? 'hover:border-primary-200' : ''"
+  >
     <div class="flex items-center justify-between">
       <p class="text-sm font-medium text-gray-500">{{ title }}</p>
       <div class="flex h-8 w-8 items-center justify-center rounded-lg" :class="iconBgClasses">
@@ -46,7 +52,7 @@ const iconBgClasses = computed(() => {
       </div>
     </div>
     <div class="mt-4 flex items-baseline gap-2">
-      <h3 class="text-2xl font-semibold text-gray-900 tracking-tight">{{ value }}</h3>
+      <h3 class="text-xl font-semibold text-gray-900 tracking-tight sm:text-2xl">{{ value }}</h3>
       <span
         v-if="trend"
         class="flex items-center text-xs font-medium"
@@ -59,5 +65,5 @@ const iconBgClasses = computed(() => {
         {{ trend.value }}%
       </span>
     </div>
-  </div>
+  </component>
 </template>

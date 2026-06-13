@@ -15,7 +15,9 @@ export default defineEventHandler(async (event) => {
   const [newSettings] = await db.insert(settings).values({
     id: 1,
     businessName: 'OpenStock Inc.',
-    currency: 'EUR',
+    currency: 'NPR',
+    businessBranch: 'TINKUNE',
+    packageType: '5716 # Clothes Valets',
     defaultMargin: 30,
     lowStockAlert: true,
     outOfStockAlert: true,

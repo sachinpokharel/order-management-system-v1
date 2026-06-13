@@ -34,5 +34,5 @@ export default defineNuxtPlugin(() => {
   ChartJS.defaults.plugins.tooltip.backgroundColor = '#1F2937';
   ChartJS.defaults.plugins.tooltip.padding = 10;
   ChartJS.defaults.plugins.tooltip.cornerRadius = 6;
-  ChartJS.defaults.plugins.tooltip.titleFont = { weight: '600' };
+  ChartJS.defaults.plugins.tooltip.titleFont = { weight: 'bold' };
 });

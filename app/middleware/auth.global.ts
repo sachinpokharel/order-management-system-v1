@@ -11,11 +11,8 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const { loggedIn, user, fetch: refreshSession } = useUserSession();
 
   // Check if setup is needed
-  const { data: authCheck } = await useFetch('/api/auth/check', {
-    key: 'auth-check',
-  });
-
-  const needsSetup = authCheck.value?.needsSetup ?? false;
+  const authCheck = await $fetch<{ needsSetup: boolean }>('/api/auth/check');
+  const needsSetup = authCheck.needsSetup;
 
   // If no users exist, redirect to setup
   if (needsSetup) {
@@ -36,6 +33,11 @@ export default defineNuxtRouteMiddleware(async (to) => {
       return navigateTo('/auth/login');
     }
     return;
+  }
+
+  // Already signed in — skip auth pages
+  if (to.path === '/auth/login' || to.path === '/auth/setup') {
+    return navigateTo('/');
   }
 
   // Check admin-only routes

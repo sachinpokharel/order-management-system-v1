@@ -58,20 +58,20 @@ export default defineEventHandler(async (event) => {
 
   sellingHistory.forEach((h) => {
     if (h.createdAt) {
-      allDates.add(new Date(h.createdAt).toISOString().split('T')[0]);
+      allDates.add(new Date(h.createdAt).toISOString().split('T')[0]!);
     }
   });
 
   productSuppliers.forEach((sp) => {
     sp.priceHistory?.forEach((h) => {
       if (h.createdAt) {
-        allDates.add(new Date(h.createdAt).toISOString().split('T')[0]);
+        allDates.add(new Date(h.createdAt).toISOString().split('T')[0]!);
       }
     });
   });
 
   if (allDates.size === 0) {
-    allDates.add(new Date().toISOString().split('T')[0]);
+    allDates.add(new Date().toISOString().split('T')[0]!);
   }
 
   const sortedDates = Array.from(allDates).sort();
@@ -81,7 +81,7 @@ export default defineEventHandler(async (event) => {
       .filter(
         (h) =>
           h.createdAt &&
-          new Date(h.createdAt).toISOString().split('T')[0] <= date
+          new Date(h.createdAt).toISOString().split('T')[0]! <= date
       )
       .sort(
         (a, b) =>
@@ -89,7 +89,7 @@ export default defineEventHandler(async (event) => {
       );
 
     return relevantHistory.length > 0
-      ? relevantHistory[0].price
+      ? relevantHistory[0]!.price
       : product.sellingPrice || 0;
   });
 
@@ -99,14 +99,14 @@ export default defineEventHandler(async (event) => {
         .filter(
           (h) =>
             h.createdAt &&
-            new Date(h.createdAt).toISOString().split('T')[0] <= date
+            new Date(h.createdAt).toISOString().split('T')[0]! <= date
         )
         .sort(
           (a, b) =>
             new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime()
         );
 
-      return relevantHistory.length > 0 ? relevantHistory[0].price : sp.price;
+      return relevantHistory.length > 0 ? relevantHistory[0]!.price : sp.price;
     });
 
     return {

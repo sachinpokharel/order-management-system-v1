@@ -30,7 +30,7 @@ export default defineEventHandler(async () => {
 
   // Check if any users exist in the database
   const [result] = await db.select({ count: count() }).from(users);
-  const hasUsers = result.count > 0;
+  const hasUsers = (result?.count ?? 0) > 0;
 
   return {
     hasUsers,

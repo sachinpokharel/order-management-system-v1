@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { Settings } from '~/composables/useSettings';
+
 const loading = ref(false);
 const seedLoading = ref(false);
 const clearLoading = ref(false);
@@ -6,16 +8,8 @@ const { settings: fetchedSettings, updateSettings } = useSettings();
 
 const isDev = import.meta.dev;
 
-const settings = ref<{
-  businessName: string;
-  currency: 'EUR' | 'USD' | 'GBP';
-  defaultMargin: number;
-  stockAlerts: {
-    lowStock: boolean;
-    outOfStock: boolean;
-    emailDaily: boolean;
-  };
-} | null>(null);
+const settings = ref<Settings | null>(null);
+const businessBranchDistrict = ref('');
 
 watch(
   fetchedSettings,
@@ -148,6 +142,7 @@ const ui = {
               <div>
                 <label :class="ui.label">Currency</label>
                 <select v-model="settings.currency" :class="ui.inputSelect">
+                  <option value="NPR">Nepali Rupee (Rs.)</option>
                   <option value="EUR">Euro (€)</option>
                   <option value="USD">US Dollar ($)</option>
                   <option value="GBP">British Pound (£)</option>
@@ -170,6 +165,33 @@ const ui = {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+
+        <div :class="ui.card">
+          <div :class="ui.cardHeader">
+            <h2 :class="ui.cardTitle">Delivery</h2>
+            <Icon name="lucide:truck" class="h-4 w-4 text-gray-400" />
+          </div>
+          <div :class="ui.cardBody">
+            <NcmBranchFields
+              v-model:city="settings.businessBranch"
+              v-model:district="businessBranchDistrict"
+              branch-label="Business Branch (for delivery)"
+              hide-district
+            />
+            <div class="mt-5">
+              <label :class="ui.label">Package Type</label>
+              <select v-model="settings.packageType" :class="ui.inputSelect">
+                <option value="5716 # Clothes Valets">5716 — Clothes Valets</option>
+              </select>
+              <p class="mt-1.5 text-xs text-gray-500">
+                Default package type sent to NCM when dispatching orders.
+              </p>
+            </div>
+            <p class="mt-2 text-xs text-gray-500">
+              Used as the origin branch for NCM shipping rates and order dispatch.
+            </p>
           </div>
         </div>
 

@@ -40,10 +40,14 @@ const classes = computed(() => {
     props.block ? 'w-full' : '',
   ].join(' ');
 });
+
+defineOptions({ inheritAttrs: false });
 </script>
 
 <template>
   <button
+    type="button"
+    v-bind="$attrs"
     :disabled="disabled || loading"
     :class="classes"
   >

@@ -5,10 +5,16 @@ export default defineEventHandler(async (event) => {
   const db = useDB();
   const body = await readBody(event);
 
-  // Update settings (ID 1)
   const [updatedSettings] = await db.update(settings)
     .set({
-      ...body,
+      businessName: body.businessName,
+      currency: body.currency,
+      businessBranch: body.businessBranch,
+      packageType: body.packageType,
+      defaultMargin: body.defaultMargin,
+      lowStockAlert: body.lowStockAlert,
+      outOfStockAlert: body.outOfStockAlert,
+      emailDailyReport: body.emailDailyReport,
       updatedAt: new Date(),
     })
     .where(eq(settings.id, 1))

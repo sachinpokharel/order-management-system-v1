@@ -8,6 +8,13 @@
       "when": 1773236238433,
       "tag": "0000_ancient_stellaris",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1773236238434,
+      "tag": "0001_add_oms_core",
+      "breakpoints": true
     }
   ]
 }

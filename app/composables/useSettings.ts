@@ -3,6 +3,8 @@ interface ApiSettings {
   id: number;
   businessName: string | null;
   currency: string | null;
+  businessBranch: string | null;
+  packageType: string | null;
   defaultMargin: number | null;
   lowStockAlert: boolean | number | null;
   outOfStockAlert: boolean | number | null;
@@ -10,10 +12,14 @@ interface ApiSettings {
   updatedAt: string | null;
 }
 
+export type CurrencyCode = 'EUR' | 'USD' | 'GBP' | 'NPR';
+
 // Frontend shape (nested for UI)
 export interface Settings {
   businessName: string;
-  currency: 'EUR' | 'USD' | 'GBP';
+  currency: CurrencyCode;
+  businessBranch: string;
+  packageType: string;
   defaultMargin: number;
   stockAlerts: {
     lowStock: boolean;
@@ -26,7 +32,9 @@ export interface Settings {
 function transformFromApi(api: ApiSettings): Settings {
   return {
     businessName: api.businessName ?? 'OpenStock Inc.',
-    currency: (api.currency as Settings['currency']) ?? 'EUR',
+    currency: (api.currency as Settings['currency']) ?? 'NPR',
+    businessBranch: api.businessBranch ?? 'TINKUNE',
+    packageType: api.packageType ?? '5716 # Clothes Valets',
     defaultMargin: api.defaultMargin ?? 30,
     stockAlerts: {
       lowStock: Boolean(api.lowStockAlert),
@@ -41,6 +49,8 @@ function transformToApi(settings: Settings): Partial<ApiSettings> {
   return {
     businessName: settings.businessName,
     currency: settings.currency,
+    businessBranch: settings.businessBranch,
+    packageType: settings.packageType,
     defaultMargin: settings.defaultMargin,
     lowStockAlert: settings.stockAlerts.lowStock,
     outOfStockAlert: settings.stockAlerts.outOfStock,
@@ -49,9 +59,10 @@ function transformToApi(settings: Settings): Partial<ApiSettings> {
 }
 
 export const useSettings = () => {
+  const requestFetch = useRequestFetch();
   const { data: rawSettings, refresh } = useAsyncData<ApiSettings>(
     'settings',
-    () => $fetch('/api/settings')
+    (): Promise<ApiSettings> => requestFetch<ApiSettings>('/api/settings')
   );
 
   // Transform raw API data to frontend shape
@@ -68,8 +79,10 @@ export const useSettings = () => {
         return '$';
       case 'GBP':
         return '£';
+      case 'NPR':
+        return 'Rs.';
       default:
-        return '€';
+        return 'Rs.';
     }
   });
 
@@ -81,8 +94,10 @@ export const useSettings = () => {
         return 'lucide:dollar-sign';
       case 'GBP':
         return 'lucide:pound-sterling';
+      case 'NPR':
+        return 'npr:nepalese-rupee';
       default:
-        return 'lucide:euro';
+        return 'npr:nepalese-rupee';
     }
   });
 

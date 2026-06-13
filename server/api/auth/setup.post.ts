@@ -31,7 +31,7 @@ export default defineEventHandler(async (event) => {
 
   // Check if any users already exist
   const [result] = await db.select({ count: count() }).from(users);
-  if (result.count > 0) {
+  if ((result?.count ?? 0) > 0) {
     throw createError({
       statusCode: 403,
       message: 'Setup already completed. Please use the login page.',

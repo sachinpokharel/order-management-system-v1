@@ -407,19 +407,32 @@ export type NewSellingPriceHistory = typeof sellingPriceHistory.$inferInsert;
 
 // ============================================================================
 // USERS
-// Roles:
-// - admin: Full access, can manage users
-// - member: Full access to inventory (read/write), no user management
-// - viewer: Read-only access to inventory, no modifications allowed
+// OMS Roles:
+// - admin: Full access + user management
+// - order_manager: CRUD orders & customers
+// - support_staff: Search/update orders, read-only COD
+// - accountant: COD dashboard + reports
+// - delivery_coordinator: Shipments, NCM ops
+// Legacy: member -> order_manager, viewer -> support_staff
 // ============================================================================
+export const userRoles = [
+  'admin',
+  'order_manager',
+  'support_staff',
+  'accountant',
+  'delivery_coordinator',
+  'member',
+  'viewer',
+] as const;
+
+export type UserRole = (typeof userRoles)[number];
+
 export const users = sqliteTable('users', {
   id: text('id').primaryKey(),
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
   name: text('name').notNull(),
-  role: text('role', { enum: ['admin', 'member', 'viewer'] })
-    .notNull()
-    .default('member'),
+  role: text('role').notNull().default('order_manager'),
   isActive: integer('is_active', { mode: 'boolean' }).default(true),
   createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(
     () => new Date()
@@ -438,7 +451,9 @@ export type NewUser = typeof users.$inferInsert;
 export const settings = sqliteTable('settings', {
   id: integer('id').primaryKey(),
   businessName: text('business_name').default('OpenStock Inc.'),
-  currency: text('currency').default('EUR'),
+  currency: text('currency').default('NPR'),
+  businessBranch: text('business_branch').default('TINKUNE'),
+  packageType: text('package_type').default('5716 # Clothes Valets'),
   defaultMargin: real('default_margin').default(30),
   lowStockAlert: integer('low_stock_alert', { mode: 'boolean' }).default(true),
   outOfStockAlert: integer('out_of_stock_alert', { mode: 'boolean' }).default(
@@ -454,3 +469,256 @@ export const settings = sqliteTable('settings', {
 
 export type Settings = typeof settings.$inferSelect;
 export type NewSettings = typeof settings.$inferInsert;
+
+// ============================================================================
+// OMS — CUSTOMERS
+// ============================================================================
+export const customers = sqliteTable('customers', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  phone: text('phone').notNull().unique(),
+  alternatePhone: text('alternate_phone'),
+  address: text('address').notNull(),
+  city: text('city').notNull(),
+  district: text('district'),
+  isRepeat: integer('is_repeat', { mode: 'boolean' }).default(false),
+  codRiskScore: integer('cod_risk_score').default(0),
+  failedDeliveryCount: integer('failed_delivery_count').default(0),
+  createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(
+    () => new Date()
+  ),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).$defaultFn(
+    () => new Date()
+  ),
+});
+
+export const orderSources = [
+  'tiktok',
+  'facebook',
+  'messenger',
+  'whatsapp',
+  'phone',
+] as const;
+
+export type OrderSource = (typeof orderSources)[number];
+
+export const orderStatuses = [
+  'pending',
+  'confirmed',
+  'packed',
+  'dispatched',
+  'in_transit',
+  'delivered',
+  'returned',
+  'cancelled',
+] as const;
+
+export type OrderStatus = (typeof orderStatuses)[number];
+
+export const codStatuses = ['pending', 'received', 'reconciled'] as const;
+
+export type CodStatus = (typeof codStatuses)[number];
+
+export const orderDeliveryTypes = [
+  'Door2Door',
+  'Door2Branch',
+  'Branch2Door',
+  'Branch2Branch',
+] as const;
+
+export type OrderDeliveryType = (typeof orderDeliveryTypes)[number];
+
+// ============================================================================
+// OMS — ORDERS
+// ============================================================================
+export const orders = sqliteTable('orders', {
+  id: text('id').primaryKey(),
+  orderNumber: text('order_number').notNull().unique(),
+  customerId: text('customer_id')
+    .notNull()
+    .references(() => customers.id),
+  source: text('source').notNull().default('phone'),
+  deliveryType: text('delivery_type').notNull().default('Door2Door'),
+  status: text('status').notNull().default('pending'),
+  totalAmount: real('total_amount').notNull().default(0),
+  codAmount: real('cod_amount').notNull().default(0),
+  codStatus: text('cod_status').notNull().default('pending'),
+  trackingId: text('tracking_id'),
+  ncmOrderId: text('ncm_order_id'),
+  notes: text('notes'),
+  createdBy: text('created_by').references(() => users.id),
+  cancelledAt: integer('cancelled_at', { mode: 'timestamp' }),
+  cancelledBy: text('cancelled_by').references(() => users.id),
+  createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(
+    () => new Date()
+  ),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).$defaultFn(
+    () => new Date()
+  ),
+});
+
+export const orderItems = sqliteTable('order_items', {
+  id: text('id').primaryKey(),
+  orderId: text('order_id')
+    .notNull()
+    .references(() => orders.id, { onDelete: 'cascade' }),
+  productName: text('product_name').notNull(),
+  quantity: integer('quantity').notNull().default(1),
+  unitPrice: real('unit_price').notNull().default(0),
+  lineTotal: real('line_total').notNull().default(0),
+});
+
+// ============================================================================
+// OMS — TRACKING & SHIPMENTS
+// ============================================================================
+export const trackingLogs = sqliteTable('tracking_logs', {
+  id: text('id').primaryKey(),
+  orderId: text('order_id')
+    .notNull()
+    .references(() => orders.id, { onDelete: 'cascade' }),
+  status: text('status').notNull(),
+  message: text('message'),
+  source: text('source', { enum: ['ncm', 'manual', 'webhook'] })
+    .notNull()
+    .default('manual'),
+  createdBy: text('created_by').references(() => users.id),
+  eventAt: integer('event_at', { mode: 'timestamp' }).$defaultFn(
+    () => new Date()
+  ),
+  createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(
+    () => new Date()
+  ),
+});
+
+export const shipments = sqliteTable('shipments', {
+  id: text('id').primaryKey(),
+  orderId: text('order_id')
+    .notNull()
+    .references(() => orders.id, { onDelete: 'cascade' }),
+  trackingId: text('tracking_id'),
+  ncmOrderId: text('ncm_order_id'),
+  destinationCity: text('destination_city'),
+  status: text('status').notNull().default('pending'),
+  codAmount: real('cod_amount').default(0),
+  shippingCharge: real('shipping_charge').default(0),
+  lastSyncedAt: integer('last_synced_at', { mode: 'timestamp' }),
+  createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(
+    () => new Date()
+  ),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).$defaultFn(
+    () => new Date()
+  ),
+});
+
+export const shipmentEvents = sqliteTable('shipment_events', {
+  id: text('id').primaryKey(),
+  shipmentId: text('shipment_id')
+    .notNull()
+    .references(() => shipments.id, { onDelete: 'cascade' }),
+  status: text('status').notNull(),
+  message: text('message'),
+  eventAt: integer('event_at', { mode: 'timestamp' }).$defaultFn(
+    () => new Date()
+  ),
+  createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(
+    () => new Date()
+  ),
+});
+
+// ============================================================================
+// OMS — ACTIVITY LOGS & COD SETTLEMENTS
+// ============================================================================
+export const activityLogs = sqliteTable('activity_logs', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').references(() => users.id),
+  action: text('action').notNull(),
+  entityType: text('entity_type').notNull(),
+  entityId: text('entity_id').notNull(),
+  entityName: text('entity_name'),
+  metadata: text('metadata', { mode: 'json' }),
+  ipAddress: text('ip_address'),
+  userAgent: text('user_agent'),
+  createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(
+    () => new Date()
+  ),
+});
+
+export const codSettlements = sqliteTable('cod_settlements', {
+  id: text('id').primaryKey(),
+  settlementDate: text('settlement_date').notNull(),
+  totalPending: real('total_pending').default(0),
+  totalReceived: real('total_received').default(0),
+  totalReconciled: real('total_reconciled').default(0),
+  reconciledBy: text('reconciled_by').references(() => users.id),
+  reconciledAt: integer('reconciled_at', { mode: 'timestamp' }),
+  notes: text('notes'),
+  createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(
+    () => new Date()
+  ),
+});
+
+// ============================================================================
+// OMS RELATIONS
+// ============================================================================
+export const customersRelations = relations(customers, ({ many }) => ({
+  orders: many(orders),
+}));
+
+export const ordersRelations = relations(orders, ({ one, many }) => ({
+  customer: one(customers, {
+    fields: [orders.customerId],
+    references: [customers.id],
+  }),
+  creator: one(users, {
+    fields: [orders.createdBy],
+    references: [users.id],
+  }),
+  items: many(orderItems),
+  trackingLogs: many(trackingLogs),
+  shipments: many(shipments),
+}));
+
+export const orderItemsRelations = relations(orderItems, ({ one }) => ({
+  order: one(orders, {
+    fields: [orderItems.orderId],
+    references: [orders.id],
+  }),
+}));
+
+export const trackingLogsRelations = relations(trackingLogs, ({ one }) => ({
+  order: one(orders, {
+    fields: [trackingLogs.orderId],
+    references: [orders.id],
+  }),
+  actor: one(users, {
+    fields: [trackingLogs.createdBy],
+    references: [users.id],
+  }),
+}));
+
+export const shipmentsRelations = relations(shipments, ({ one, many }) => ({
+  order: one(orders, {
+    fields: [shipments.orderId],
+    references: [orders.id],
+  }),
+  events: many(shipmentEvents),
+}));
+
+export const shipmentEventsRelations = relations(shipmentEvents, ({ one }) => ({
+  shipment: one(shipments, {
+    fields: [shipmentEvents.shipmentId],
+    references: [shipments.id],
+  }),
+}));
+
+export type Customer = typeof customers.$inferSelect;
+export type NewCustomer = typeof customers.$inferInsert;
+export type Order = typeof orders.$inferSelect;
+export type NewOrder = typeof orders.$inferInsert;
+export type OrderItem = typeof orderItems.$inferSelect;
+export type NewOrderItem = typeof orderItems.$inferInsert;
+export type TrackingLog = typeof trackingLogs.$inferSelect;
+export type Shipment = typeof shipments.$inferSelect;
+export type ShipmentEvent = typeof shipmentEvents.$inferSelect;
+export type ActivityLog = typeof activityLogs.$inferSelect;
+export type CodSettlement = typeof codSettlements.$inferSelect;

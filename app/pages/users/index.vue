@@ -3,7 +3,7 @@ interface User {
   id: string;
   email: string;
   name: string;
-  role: 'admin' | 'member' | 'viewer';
+  role: 'admin' | 'order_manager' | 'support_staff' | 'accountant' | 'delivery_coordinator' | 'member' | 'viewer';
   isActive: boolean;
   createdAt: string;
 }
@@ -22,14 +22,14 @@ const form = reactive({
   name: '',
   email: '',
   password: '',
-  role: 'member' as 'member' | 'viewer',
+  role: 'order_manager' as 'order_manager' | 'support_staff' | 'accountant' | 'delivery_coordinator',
 });
 
 const editForm = reactive({
   name: '',
   email: '',
   password: '',
-  role: 'member' as 'member' | 'viewer',
+  role: 'order_manager' as 'order_manager' | 'support_staff' | 'accountant' | 'delivery_coordinator',
   isActive: true,
 });
 
@@ -37,7 +37,7 @@ function openCreateModal() {
   form.name = '';
   form.email = '';
   form.password = '';
-  form.role = 'member';
+  form.role = 'order_manager';
   showModal.value = true;
 }
 
@@ -46,7 +46,7 @@ function openEditModal(user: User) {
   editForm.name = user.name;
   editForm.email = user.email;
   editForm.password = '';
-  editForm.role = user.role === 'admin' ? 'member' : user.role;
+  editForm.role = user.role === 'admin' ? 'order_manager' : (user.role as typeof editForm.role);
   editForm.isActive = user.isActive;
   showEditModal.value = true;
 }
@@ -232,8 +232,10 @@ function formatDate(date: string): string {
                   class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
                   :class="{
                     'bg-purple-100 text-purple-700': user.role === 'admin',
-                    'bg-blue-100 text-blue-700': user.role === 'member',
-                    'bg-amber-100 text-amber-700': user.role === 'viewer',
+                    'bg-blue-100 text-blue-700': user.role === 'order_manager' || user.role === 'member',
+                    'bg-amber-100 text-amber-700': user.role === 'support_staff' || user.role === 'viewer',
+                    'bg-green-100 text-green-700': user.role === 'accountant',
+                    'bg-indigo-100 text-indigo-700': user.role === 'delivery_coordinator',
                   }"
                 >
                   {{
@@ -327,8 +329,10 @@ function formatDate(date: string): string {
             class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
             :disabled="isSubmitting"
           >
-            <option value="member">Member (Full access)</option>
-            <option value="viewer">Viewer (Read-only)</option>
+            <option value="order_manager">Order Manager</option>
+            <option value="support_staff">Support Staff</option>
+            <option value="accountant">Accountant</option>
+            <option value="delivery_coordinator">Delivery Coordinator</option>
           </select>
           <p class="mt-1 text-xs text-gray-500">
             Members can create and modify data. Viewers have read-only access.
@@ -401,8 +405,10 @@ function formatDate(date: string): string {
             class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
             :disabled="isSubmitting"
           >
-            <option value="member">Member (Full access)</option>
-            <option value="viewer">Viewer (Read-only)</option>
+            <option value="order_manager">Order Manager</option>
+            <option value="support_staff">Support Staff</option>
+            <option value="accountant">Accountant</option>
+            <option value="delivery_coordinator">Delivery Coordinator</option>
           </select>
           <p class="mt-1 text-xs text-gray-500">
             Members can create and modify data. Viewers have read-only access.

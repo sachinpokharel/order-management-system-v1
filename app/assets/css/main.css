@@ -3,6 +3,10 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    @apply text-base;
+  }
+
   body {
     @apply bg-background text-foreground antialiased selection:bg-primary-100 selection:text-primary-900;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -13,19 +17,25 @@
   }
 
   h1 {
-    @apply text-2xl;
+    @apply text-xl sm:text-2xl;
   }
 
   h2 {
-    @apply text-xl;
+    @apply text-lg sm:text-xl;
   }
 
   h3 {
-    @apply text-lg;
+    @apply text-base sm:text-lg;
   }
 
   input::placeholder, textarea::placeholder {
     @apply text-gray-400;
+  }
+
+  @media (max-width: 639px) {
+    html {
+      font-size: 0.875rem;
+    }
   }
 }
 

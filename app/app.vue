@@ -3,7 +3,7 @@ const { settings } = useSettings();
 
 useHead({
   titleTemplate: (titleChunk) => {
-    return titleChunk ? `${titleChunk} - ${settings.value?.businessName || 'OpenStock'}` : settings.value?.businessName || 'OpenStock';
+    return titleChunk ? `${titleChunk} - ${settings.value?.businessName || 'OMS'}` : settings.value?.businessName || 'OMS';
   }
 });
 </script>
@@ -11,10 +11,10 @@ useHead({
 <template>
   <div class="min-h-screen bg-background">
     <NuxtRouteAnnouncer />
-    <NuxtLayout>
-      <NuxtPage />
-    </NuxtLayout>
-    <!-- Toast notification system -->
-    <UiToastContainer />
+    <UiToastContainer>
+      <NuxtLayout>
+        <NuxtPage />
+      </NuxtLayout>
+    </UiToastContainer>
   </div>
 </template>

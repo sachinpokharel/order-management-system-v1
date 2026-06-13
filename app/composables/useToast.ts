@@ -18,20 +18,30 @@ interface Toast {
 }
 
 export function useToast(): Toast {
-  // Try to get from injection first
   const injected = inject<Toast | null>('toast', null);
   if (injected) {
     return injected;
   }
 
-  // Fallback to window.$toast if available
-  if (import.meta.client && (window as any).$toast) {
-    return (window as any).$toast;
+  if (import.meta.client) {
+    const windowToast = (window as unknown as { $toast?: Toast }).$toast;
+    if (windowToast) return windowToast;
   }
 
-  // Return a no-op toast if nothing is available
+  if (import.meta.server) {
+    return {
+      add: () => '',
+      success: () => '',
+      error: () => '',
+      warning: () => '',
+      info: () => '',
+      remove: () => {},
+      clear: () => {},
+    };
+  }
+
   console.warn(
-    'Toast system not initialized. Make sure UiToastContainer is in your app.'
+    'Toast system not initialized. Make sure UiToastContainer wraps your app.'
   );
   return {
     add: () => '',

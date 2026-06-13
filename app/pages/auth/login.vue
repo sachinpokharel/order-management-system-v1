@@ -4,8 +4,8 @@ definePageMeta({
 });
 
 const config = useRuntimeConfig();
-const { login } = useAuth();
 const router = useRouter();
+const { login, redirectAfterAuth } = useAuth();
 
 // If setup is needed, redirect to setup
 onMounted(async () => {
@@ -40,7 +40,7 @@ async function handleSubmit() {
 
   try {
     await login(form.email, form.password);
-    await router.push('/');
+    await redirectAfterAuth();
   } catch (e: unknown) {
     const err = e as { data?: { message?: string } };
     error.value = err.data?.message || 'Invalid email or password';

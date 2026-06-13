@@ -55,8 +55,13 @@ export default defineEventHandler(async (event) => {
   const passwordHash = await hashPassword(body.password);
 
   // Validate role (only member or viewer allowed, not admin)
-  const allowedRoles = ['member', 'viewer'] as const;
-  const role = allowedRoles.includes(body.role) ? body.role : 'member';
+  const allowedRoles = [
+    'order_manager',
+    'support_staff',
+    'accountant',
+    'delivery_coordinator',
+  ] as const;
+  const role = allowedRoles.includes(body.role) ? body.role : 'order_manager';
 
   // Create the user (admin can only create members or viewers, not other admins)
   const newUser = {
@@ -64,7 +69,7 @@ export default defineEventHandler(async (event) => {
     email: body.email.toLowerCase().trim(),
     passwordHash,
     name: body.name.trim(),
-    role: role as 'member' | 'viewer',
+    role: role as typeof allowedRoles[number],
     isActive: true,
   };
 

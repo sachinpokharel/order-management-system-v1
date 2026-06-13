@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { generateId } from '../utils/id';
 import {
   taxes,

@@ -101,7 +101,12 @@ export default defineEventHandler(async (event) => {
 
   // Allow role change (only between member and viewer, cannot make someone admin)
   if (body.role && existingUser.role !== 'admin') {
-    const allowedRoles = ['member', 'viewer'];
+    const allowedRoles = [
+      'order_manager',
+      'support_staff',
+      'accountant',
+      'delivery_coordinator',
+    ];
     if (allowedRoles.includes(body.role)) {
       updateData.role = body.role;
     }

@@ -51,6 +51,7 @@ defineExpose({ toast });
 </script>
 
 <template>
+  <slot />
   <Teleport to="body">
     <div
       class="pointer-events-none fixed bottom-0 right-0 z-[100] flex max-h-screen w-full flex-col gap-1.5 p-3 sm:max-w-sm"

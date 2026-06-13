@@ -37,6 +37,8 @@
   },
   "devDependencies": {
     "@iconify-json/lucide": "^1.2.77",
+    "@types/node": "^25.9.3",
+    "typescript": "^6.0.3",
     "wrangler": "^4.51.0"
   }
 }

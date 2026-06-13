@@ -3,8 +3,8 @@ definePageMeta({
   layout: false,
 });
 
-const { setup } = useAuth();
 const router = useRouter();
+const { setup, redirectAfterAuth } = useAuth();
 
 // If setup is not needed, redirect to login
 onMounted(async () => {
@@ -51,7 +51,7 @@ async function handleSubmit() {
 
   try {
     await setup(form.email, form.password, form.name);
-    await router.push('/');
+    await redirectAfterAuth();
   } catch (e: unknown) {
     const err = e as { data?: { message?: string } };
     error.value = err.data?.message || 'Failed to create account';
