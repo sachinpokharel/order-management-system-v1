@@ -8,6 +8,7 @@ import {
   addTrackingLog,
   updateCustomerRepeatFlag,
 } from '../../utils/orders';
+import { syncCustomerRiskFromNcm } from '../../utils/ncm.customer';
 import { orderSources, orderDeliveryTypes } from '../../database/schema';
 
 export default defineEventHandler(async (event) => {
@@ -70,6 +71,17 @@ export default defineEventHandler(async (event) => {
     session.user?.id ?? null
   );
   await updateCustomerRepeatFlag(body.customerId);
+
+  const customer = await db
+    .select()
+    .from(tables.customers)
+    .where(eq(tables.customers.id, body.customerId))
+    .get();
+  if (customer) {
+    await syncCustomerRiskFromNcm(db, customer.id, customer.phone, {
+      fresh: true,
+    });
+  }
 
   await logActivity(event, {
     action: 'create',

@@ -2,10 +2,8 @@ import { eq } from 'drizzle-orm';
 import { customers } from '../../database/schema';
 import { generateId } from '../../utils/id';
 import { logActivity } from '../../utils/activity-log';
-
-function normalizePhone(phone: string): string {
-  return phone.replace(/\s+/g, '').trim();
-}
+import { assertValidNepalMobile } from '../../utils/phone';
+import { lookupNcmCustomerInsight } from '../../utils/ncm.customer';
 
 export default defineEventHandler(async (event) => {
   const db = useDB();
@@ -18,7 +16,7 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const phone = normalizePhone(body.phone);
+  const phone = assertValidNepalMobile(body.phone);
 
   const existing = await db
     .select()
@@ -34,20 +32,24 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  const ncmInsight = await lookupNcmCustomerInsight(phone);
+
   const id = generateId('cust');
   const customer = {
     id,
     name: body.name.trim(),
     phone,
-    alternatePhone: body.alternatePhone ? normalizePhone(body.alternatePhone) : null,
+    alternatePhone: body.alternatePhone
+      ? assertValidNepalMobile(body.alternatePhone, 'Alternate phone')
+      : null,
     address: body.address.trim(),
     city: body.city.trim(),
     district: body.district?.trim() || null,
-    isRepeat: Boolean(body.isRepeat),
-    codRiskScore: Number.isFinite(body.codRiskScore) ? body.codRiskScore : 0,
-    failedDeliveryCount: Number.isFinite(body.failedDeliveryCount)
-      ? body.failedDeliveryCount
-      : 0,
+    isRepeat: false,
+    codRiskScore: Number.isFinite(body.codRiskScore)
+      ? body.codRiskScore
+      : ncmInsight.codRiskScore,
+    failedDeliveryCount: 0,
   };
 
   await db.insert(customers).values(customer);

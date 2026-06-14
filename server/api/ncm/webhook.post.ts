@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { generateId } from '../../utils/id';
 import { mapNcmStatus } from '../../utils/ncm.mapping';
 import { addTrackingLog } from '../../utils/orders';
+import { syncCustomerLocalFailedDeliveries } from '../../utils/customer-risk';
 
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig();
@@ -46,13 +47,18 @@ export default defineEventHandler(async (event) => {
     .get();
 
   if (shipment) {
+    const isDeliveryFailed = status === 'Delivery Failed';
     await db.insert(tables.shipmentEvents).values({
       id: generateId('evt'),
       shipmentId: shipment.id,
-      status: mapped.orderStatus,
+      status: isDeliveryFailed ? 'DELIVERY_FAILED' : mapped.orderStatus,
       message: mapped.message,
       eventAt: new Date(),
     });
+
+    if (isDeliveryFailed) {
+      await syncCustomerLocalFailedDeliveries(db, order.customerId);
+    }
   }
 
   return { success: true };

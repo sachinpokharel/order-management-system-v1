@@ -63,21 +63,72 @@ export function getEventActorId(event?: unknown): string | null {
   return user?.id ?? null;
 }
 
-export async function updateCustomerRepeatFlag(customerId: string) {
-  const db = useDB();
+export const REPEAT_ORDER_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** Repeat customer = placed another order within 24 hours of a previous order. */
+export function computeIsRepeatCustomer(orderTimestamps: Date[]): boolean {
+  if (orderTimestamps.length < 2) return false;
+
+  const sorted = orderTimestamps
+    .map((date) => date.getTime())
+    .sort((a, b) => a - b);
+
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] - sorted[i - 1] <= REPEAT_ORDER_WINDOW_MS) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export async function countCustomerOrders(
+  db: ReturnType<typeof useDB>,
+  customerId: string
+): Promise<number> {
   const orderCount = await db
     .select({ count: sql<number>`count(*)` })
     .from(tables.orders)
     .where(eq(tables.orders.customerId, customerId))
     .get();
 
+  return Number(orderCount?.count ?? 0);
+}
+
+export async function getCustomerOrderDates(
+  db: ReturnType<typeof useDB>,
+  customerId: string
+): Promise<Date[]> {
+  const rows = await db
+    .select({ createdAt: tables.orders.createdAt })
+    .from(tables.orders)
+    .where(eq(tables.orders.customerId, customerId));
+
+  return rows
+    .map((row) => row.createdAt)
+    .filter((createdAt): createdAt is Date => createdAt instanceof Date);
+}
+
+export async function syncCustomerRepeatFlag(
+  db: ReturnType<typeof useDB>,
+  customerId: string
+): Promise<boolean> {
+  const orderDates = await getCustomerOrderDates(db, customerId);
+  const isRepeat = computeIsRepeatCustomer(orderDates);
+
   await db
     .update(tables.customers)
     .set({
-      isRepeat: (orderCount?.count ?? 0) > 1,
+      isRepeat,
       updatedAt: new Date(),
     })
     .where(eq(tables.customers.id, customerId));
+
+  return isRepeat;
+}
+
+export async function updateCustomerRepeatFlag(customerId: string) {
+  await syncCustomerRepeatFlag(useDB(), customerId);
 }
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {

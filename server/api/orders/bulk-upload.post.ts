@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { generateId } from '../../utils/id';
 import { calculateLineTotal, generateOrderNumber } from '../../utils/orders';
 import { orderSources } from '../../database/schema';
+import { normalizePhone } from '../../utils/phone';
 
 export default defineEventHandler(async (event) => {
   const db = useDB();
@@ -22,7 +23,13 @@ export default defineEventHandler(async (event) => {
       continue;
     }
 
-    const [name, phone, address, city, productName, quantity, unitPrice, codAmount, source] = cols;
+    const [name, rawPhone, address, city, productName, quantity, unitPrice, codAmount, source] = cols;
+    const phone = normalizePhone(rawPhone);
+
+    if (!phone || phone.length < 10) {
+      results.errors.push(`Row ${i + 2}: invalid phone number`);
+      continue;
+    }
 
     try {
       let customer = await db

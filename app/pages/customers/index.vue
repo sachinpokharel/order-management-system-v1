@@ -114,7 +114,7 @@ async function handleSubmit() {
     <UiModal v-model:open="isModalOpen" title="Add Customer">
       <form class="space-y-4" @submit.prevent="handleSubmit">
         <UiInput v-model="form.name" label="Full Name" required />
-        <UiInput v-model="form.phone" label="Phone" required />
+        <UiInput v-model="form.phone" label="Phone" required placeholder="9841234567" />
         <UiInput v-model="form.alternatePhone" label="Alternate Phone" />
         <UiInput v-model="form.address" label="Address" required />
         <NcmBranchFields v-model:city="form.city" v-model:district="form.district" />

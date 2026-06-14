@@ -1,10 +1,6 @@
 import { eq, or, like, sql, desc } from 'drizzle-orm';
 import { customers } from '../../database/schema';
 
-function normalizePhone(phone: string): string {
-  return phone.replace(/\D/g, '');
-}
-
 export default defineEventHandler(async (event) => {
   const db = useDB();
   const query = getQuery(event);

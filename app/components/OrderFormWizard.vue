@@ -9,6 +9,7 @@ import {
   NOTES_ONLY_EDIT_ORDER_STATUSES,
 } from '~/composables/useOrders';
 import type { NcmCustomerInsight } from '~/composables/useCustomers';
+import { normalizePhone } from '~~/shared/utils/phone';
 
 type OrderDetail = OrderWithRelations & {
   shipments?: { shippingCharge?: number | null }[];
@@ -231,8 +232,10 @@ async function lookupPhone() {
   if (!phoneSearch.value || fieldsLocked.value) return;
   isLookingUp.value = true;
   ncmInsight.value = null;
+  const phone = normalizePhone(phoneSearch.value);
+  phoneSearch.value = phone;
   try {
-    const result = await checkPhone(phoneSearch.value);
+    const result = await checkPhone(phone);
     existingCustomer.value = result.customer;
     isNewCustomer.value = !result.exists;
     ncmInsight.value = result.ncm;
@@ -244,7 +247,7 @@ async function lookupPhone() {
       customerForm.city = result.customer.city;
       customerForm.district = result.customer.district || '';
     } else {
-      customerForm.phone = phoneSearch.value;
+      customerForm.phone = phone;
       customerForm.name = '';
       customerForm.address = '';
       customerForm.city = '';
@@ -350,9 +353,7 @@ async function handleSubmit() {
     if (isNewCustomer.value || !customerId) {
       const created = await createCustomer({
         ...customerForm,
-        isRepeat: ncmInsight.value?.isRepeat ?? false,
         codRiskScore: ncmInsight.value?.codRiskScore ?? 0,
-        failedDeliveryCount: ncmInsight.value?.failedDeliveryCount ?? 0,
       });
       customerId = created.id;
     }
@@ -472,6 +473,10 @@ async function handleSubmit() {
             {{ ncmInsight.totalDelivered }} delivered · {{ ncmInsight.totalReturned }} returned ·
             {{ ncmInsight.totalOrders }} total orders on NCM
           </p>
+          <p class="mt-1 font-medium">
+            COD risk: {{ ncmInsight.codRiskScore }}%
+            ({{ ncmInsight.totalReturned }} ÷ {{ ncmInsight.totalOrders }} orders)
+          </p>
           <p v-if="ncmInsight.vendorCustomer" class="mt-1 opacity-90">
             Previously shipped via your NCM account as {{ ncmInsight.vendorCustomer.name }}
           </p>
@@ -495,7 +500,7 @@ async function handleSubmit() {
         </p>
 
         <UiInput v-model="customerForm.name" label="Name" required :disabled="fieldsLocked" />
-        <UiInput v-model="customerForm.phone" label="Phone" required :disabled="fieldsLocked" />
+        <UiInput v-model="customerForm.phone" label="Phone" required placeholder="9841234567" :disabled="fieldsLocked" />
         <UiInput v-model="customerForm.address" label="Address" required :disabled="fieldsLocked" />
         <NcmBranchFields
           v-model:city="customerForm.city"

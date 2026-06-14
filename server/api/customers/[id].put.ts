@@ -1,10 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { customers } from '../../database/schema';
 import { logActivity } from '../../utils/activity-log';
-
-function normalizePhone(phone: string): string {
-  return phone.replace(/\s+/g, '').trim();
-}
+import { assertValidNepalMobile, normalizePhone } from '../../utils/phone';
 
 export default defineEventHandler(async (event) => {
   const db = useDB();
@@ -42,10 +39,10 @@ export default defineEventHandler(async (event) => {
 
   const updateData: Record<string, unknown> = { updatedAt: new Date() };
   if (body.name !== undefined) updateData.name = body.name.trim();
-  if (body.phone !== undefined) updateData.phone = normalizePhone(body.phone);
+  if (body.phone !== undefined) updateData.phone = assertValidNepalMobile(body.phone);
   if (body.alternatePhone !== undefined) {
     updateData.alternatePhone = body.alternatePhone
-      ? normalizePhone(body.alternatePhone)
+      ? assertValidNepalMobile(body.alternatePhone, 'Alternate phone')
       : null;
   }
   if (body.address !== undefined) updateData.address = body.address.trim();

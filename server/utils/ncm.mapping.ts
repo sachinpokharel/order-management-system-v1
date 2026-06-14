@@ -110,13 +110,7 @@ export function formatNcmBranchName(branch: string): string {
   return branch.trim().toUpperCase();
 }
 
-export function formatPhoneForNcm(phone: string): string {
-  let digits = phone.replace(/\D/g, '');
-  if (digits.startsWith('977')) digits = digits.slice(3);
-  if (digits.startsWith('91') && digits.length > 10) digits = digits.slice(2);
-  digits = digits.replace(/^0+/, '');
-  return digits;
-}
+export { normalizePhone as formatPhoneForNcm } from '../../shared/utils/phone';
 
 /** NCM shipping-rate API `type` param for each order delivery type */
 export function mapDeliveryTypeToShippingRateType(deliveryType: string): string {

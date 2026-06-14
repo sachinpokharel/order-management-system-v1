@@ -1,4 +1,5 @@
 import type { Customer, Order } from '~~/server/database/schema';
+import { normalizePhone } from '~~/shared/utils/phone';
 
 export interface NcmCustomerInsight {
   available: boolean;
@@ -36,17 +37,38 @@ export function useCustomers() {
       exists: boolean;
       customer: Customer | null;
       ncm: NcmCustomerInsight;
-    }>('/api/customers/check-phone', { query: { phone } });
+    }>('/api/customers/check-phone', { query: { phone: normalizePhone(phone) } });
   }
 
   async function createCustomer(data: Partial<Customer>) {
-    return $fetch<Customer>('/api/customers', { method: 'POST', body: data });
+    return $fetch<Customer>('/api/customers', {
+      method: 'POST',
+      body: {
+        ...data,
+        phone: data.phone ? normalizePhone(data.phone) : data.phone,
+        alternatePhone: data.alternatePhone
+          ? normalizePhone(data.alternatePhone)
+          : data.alternatePhone,
+      },
+    });
   }
 
   async function updateCustomer(id: string, data: Partial<Customer>) {
     return $fetch<Customer>(`/api/customers/${id}`, {
       method: 'PUT',
-      body: data,
+      body: {
+        ...data,
+        ...(data.phone !== undefined
+          ? { phone: normalizePhone(data.phone) }
+          : {}),
+        ...(data.alternatePhone !== undefined
+          ? {
+              alternatePhone: data.alternatePhone
+                ? normalizePhone(data.alternatePhone)
+                : null,
+            }
+          : {}),
+      },
     });
   }
 

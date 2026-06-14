@@ -1,10 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { customers } from '../../database/schema';
 import { lookupNcmCustomerInsight } from '../../utils/ncm.customer';
-
-function normalizePhone(phone: string): string {
-  return phone.replace(/\s+/g, '').trim();
-}
+import { normalizePhone } from '../../utils/phone';
 
 export default defineEventHandler(async (event) => {
   const db = useDB();

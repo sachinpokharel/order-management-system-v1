@@ -12,6 +12,7 @@ import {
 } from './ncm.mapping';
 import { addTrackingLog } from './orders';
 import { getShippingCost } from './ncm.client';
+import { syncCustomerRiskFromNcm } from './ncm.customer';
 import { eq } from 'drizzle-orm';
 import type { Customer, Order, OrderItem } from '../database/schema';
 
@@ -205,14 +206,9 @@ export async function syncOrderFromNcm(orderId: string, ncmOrderId?: string) {
         .where(eq(tables.customers.id, orderRow.customerId))
         .get();
       if (customer) {
-        await db
-          .update(tables.customers)
-          .set({
-            failedDeliveryCount: (customer.failedDeliveryCount || 0) + 1,
-            codRiskScore: Math.min(100, (customer.codRiskScore || 0) + 10),
-            updatedAt: new Date(),
-          })
-          .where(eq(tables.customers.id, orderRow.customerId));
+        await syncCustomerRiskFromNcm(db, orderRow.customerId, customer.phone, {
+          fresh: true,
+        });
       }
     }
   }

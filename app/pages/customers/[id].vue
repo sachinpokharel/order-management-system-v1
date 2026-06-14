@@ -3,6 +3,17 @@ import type { Customer, Order, OrderItem } from '~~/server/database/schema';
 
 type CustomerDetail = Customer & {
   orders?: (Order & { items?: OrderItem[] })[];
+  orderCount?: number;
+  localFailedDeliveries?: number;
+  ncmRating?: {
+    totalOrders: number;
+    totalDelivered: number;
+    totalReturned: number;
+    returnRate: number;
+    codRiskScore: number;
+    riskLevel: string;
+    source: 'ncm';
+  } | null;
 };
 
 const route = useRoute();
@@ -11,9 +22,16 @@ const toast = useToast();
 const { canEdit } = useAuth();
 const { updateCustomer } = useCustomers();
 
-const { data: customer, pending, refresh } = await useFetch<CustomerDetail>(
-  () => `/api/customers/${id}`
-);
+const {
+  data: customer,
+  pending,
+  refresh,
+  status: fetchStatus,
+} = await useFetch<CustomerDetail>(() => `/api/customers/${id}`);
+
+onMounted(() => {
+  refresh();
+});
 
 const isEditing = ref(false);
 const isSubmitting = ref(false);
@@ -109,10 +127,51 @@ async function saveProfile() {
     </div>
 
     <div class="mb-6 grid gap-4 md:grid-cols-3">
-      <UiStatCard title="COD Risk" :value="`${customer.codRiskScore || 0}%`" icon="lucide:alert-triangle" />
-      <UiStatCard title="Failed Deliveries" :value="String(customer.failedDeliveryCount || 0)" icon="lucide:x-circle" />
+      <UiStatCard
+        title="COD Risk (NCM)"
+        :value="`${customer.ncmRating?.codRiskScore ?? customer.codRiskScore ?? 0}%`"
+        icon="lucide:alert-triangle"
+      />
+      <UiStatCard
+        title="Failed Deliveries (OMS)"
+        :value="String(customer.localFailedDeliveries ?? customer.failedDeliveryCount ?? 0)"
+        icon="lucide:x-circle"
+      />
       <UiStatCard title="Repeat Customer" :value="customer.isRepeat ? 'Yes' : 'No'" icon="lucide:repeat" />
     </div>
+
+    <p class="mb-6 text-sm text-gray-500">
+      Repeat customer = ordered again within 24 hours of a previous order
+      ({{ customer.orderCount ?? customer.orders?.length ?? 0 }} total order(s) in OMS).
+    </p>
+
+    <p v-if="fetchStatus === 'pending'" class="mb-4 text-sm text-gray-500">
+      Refreshing NCM customer rating…
+    </p>
+
+    <div
+      v-if="customer.ncmRating"
+      class="mb-6 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700"
+    >
+      <p class="font-medium text-gray-900">NCM cross-vendor rating</p>
+      <p class="mt-1">
+        {{ customer.ncmRating.totalReturned }} returned ÷ {{ customer.ncmRating.totalOrders }} orders
+        = {{ customer.ncmRating.codRiskScore }}% COD risk
+      </p>
+      <p class="mt-1 text-gray-500">
+        {{ customer.ncmRating.totalDelivered }} delivered network-wide · live from
+        <code class="text-xs">GET /api/v2/vendor/ratings?phone={{ customer.phone }}</code>
+      </p>
+    </div>
+    <p v-else-if="!pending" class="mb-6 text-sm text-gray-500">
+      NCM rating unavailable — check <code class="text-xs">NUXT_NCM_API_KEY</code> or no cross-vendor history for this phone.
+    </p>
+
+    <p class="mb-6 text-sm text-gray-500">
+      Failed deliveries count comes from your OMS
+      <code class="text-xs">shipment_events</code> where status is
+      <code class="text-xs">DELIVERY_FAILED</code>.
+    </p>
 
     <div class="rounded-lg border border-gray-200 bg-white p-4 mb-6">
       <div class="mb-4 flex items-center justify-between">
@@ -154,7 +213,7 @@ async function saveProfile() {
 
       <form v-else class="space-y-4" @submit.prevent="saveProfile">
         <UiInput v-model="form.name" label="Full name" required />
-        <UiInput v-model="form.phone" label="Primary phone" required />
+        <UiInput v-model="form.phone" label="Primary phone" required placeholder="9841234567" />
         <UiInput v-model="form.alternatePhone" label="Secondary phone" placeholder="98XXXXXXXX" />
         <UiInput v-model="form.address" label="Address" required />
         <NcmBranchFields v-model:city="form.city" v-model:district="form.district" />
